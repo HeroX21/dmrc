@@ -1,0 +1,6 @@
+{
+  "name": "Delhi Metro Navigator",
+  "description": "Your City. Your Metro. Your Journey. Smart Delhi Metro route finder, interactive NCR network map, fare calculator, and bilingual station guide.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

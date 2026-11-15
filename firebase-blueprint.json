@@ -1,0 +1,325 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated commuter profile and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "preferredLanguage": { "type": "string", "enum": ["en", "hi"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "FavouriteStation": {
+      "title": "FavouriteStation",
+      "description": "A commuter's saved favourite metro station.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "stationId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stationName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "stationId", "stationName", "addedAt"]
+    },
+    "JourneyHistoryEntry": {
+      "title": "JourneyHistoryEntry",
+      "description": "Recorded route search or completed metro journey.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fromStationId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "fromStationName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "toStationId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "toStationName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "durationMinutes": { "type": "number" },
+        "fareInr": { "type": "number" },
+        "interchanges": { "type": "number" },
+        "searchedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fromStationId", "fromStationName", "toStationId", "toStationName", "durationMinutes", "fareInr", "interchanges", "searchedAt"]
+    },
+    "MetroOperator": {
+      "title": "MetroOperator",
+      "description": "Delhi NCR transit operator (DMRC, RMGL, NMRC).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["DMRC", "RMGL", "NMRC"] },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "shortName": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "websiteUrl": { "type": "string", "minLength": 8, "maxLength": 200 },
+        "fareSystemNote": { "type": "string", "minLength": 4, "maxLength": 300 },
+        "lastVerifiedDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "shortName", "websiteUrl", "fareSystemNote", "lastVerifiedDate", "updatedAt"]
+    },
+    "MetroLineEntity": {
+      "title": "MetroLineEntity",
+      "description": "Normalized operational corridor metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 12 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "hindiName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "color": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "operator": { "type": "string", "enum": ["DMRC", "RMGL", "NMRC"] },
+        "status": { "type": "string", "enum": ["operational", "partial", "maintenance"] },
+        "frequencyPeakMin": { "type": "number" },
+        "frequencyOffPeakMin": { "type": "number" },
+        "lastVerifiedDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "color", "operator", "status", "updatedAt"]
+    },
+    "MetroStationEntity": {
+      "title": "MetroStationEntity",
+      "description": "Normalized physical metro station record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "hindiName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "isInterchange": { "type": "boolean" },
+        "operationalStatus": { "type": "string", "enum": ["operational", "partial", "maintenance"] },
+        "lastVerifiedDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "hindiName", "lat", "lng", "isInterchange", "operationalStatus", "updatedAt"]
+    },
+    "StationLineMembership": {
+      "title": "StationLineMembership",
+      "description": "Ordered placement of a station within a line or branch sequence.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "stationId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lineId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "branchId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "sequenceNumber": { "type": "number" },
+        "prevStationId": { "type": ["string", "null"] },
+        "nextStationId": { "type": ["string", "null"] },
+        "operationalStatus": { "type": "string", "enum": ["operational", "partial", "maintenance"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "stationId", "lineId", "branchId", "sequenceNumber", "operationalStatus", "updatedAt"]
+    },
+    "StationConnection": {
+      "title": "StationConnection",
+      "description": "Adjacent track edge linking two metro stations on a corridor.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fromStationId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "toStationId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lineId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "distanceKm": { "type": "number" },
+        "travelTimeMinutes": { "type": "number" },
+        "bidirectional": { "type": "boolean" },
+        "operationalStatus": { "type": "string", "enum": ["operational", "partial", "maintenance"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fromStationId", "toStationId", "lineId", "distanceKm", "travelTimeMinutes", "bidirectional", "operationalStatus", "updatedAt"]
+    },
+    "InterchangeConnection": {
+      "title": "InterchangeConnection",
+      "description": "Line-to-line transfer metadata including paid/unpaid gate rules and skywalks.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "stationId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetStationId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "fromLineId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "toLineId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "paidAreaTransfer": { "type": "boolean" },
+        "walkMinutes": { "type": ["number", "null"] },
+        "physicalSameStation": { "type": "boolean" },
+        "transferInstructions": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "stationId", "targetStationId", "fromLineId", "toLineId", "paidAreaTransfer", "physicalSameStation", "transferInstructions", "updatedAt"]
+    },
+    "TravelTimeData": {
+      "title": "TravelTimeData",
+      "description": "Segment-level travel time estimate or timetable provenance.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "lineId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "fromStationId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "toStationId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "estimatedMinutes": { "type": "number" },
+        "distanceKm": { "type": "number" },
+        "source": { "type": "string", "enum": ["verified-timetable", "distance-model"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "lineId", "fromStationId", "toStationId", "estimatedMinutes", "distanceKm", "source", "updatedAt"]
+    },
+    "StationAlias": {
+      "title": "StationAlias",
+      "description": "Search alias, Hindi transliteration, abbreviation, or nearby landmark.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "stationId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "alias": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "aliasType": { "type": "string", "enum": ["common", "abbreviation", "spelling_variation", "landmark", "hindi"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "stationId", "alias", "aliasType", "updatedAt"]
+    },
+    "NetworkUpdate": {
+      "title": "NetworkUpdate",
+      "description": "Operational provenance or Phase IV opening bulletin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lineId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 3, "maxLength": 600 },
+        "sourceUrl": { "type": "string", "minLength": 8, "maxLength": 200 },
+        "lastVerifiedDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "lineId", "title", "message", "sourceUrl", "lastVerifiedDate", "active", "updatedAt"]
+    },
+    "ManagedStation": {
+      "title": "ManagedStation",
+      "description": "Admin-managed station override or extension record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "hindiName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "primaryLine": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "firstTrain": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "lastTrain": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "parking": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "accessibility": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "hindiName", "primaryLine", "lat", "lng", "updatedAt"]
+    },
+    "ManagedLine": {
+      "title": "ManagedLine",
+      "description": "Admin-managed metro line configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "hindiName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "color": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["operational", "partial", "maintenance"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "color", "status", "updatedAt"]
+    },
+    "FareRuleConfig": {
+      "title": "FareRuleConfig",
+      "description": "Configurable DMRC fare distance slab and discount rules.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "maxKm": { "type": "number" },
+        "weekdayFare": { "type": "number" },
+        "holidayFare": { "type": "number" },
+        "smartCardDiscountPct": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "label", "maxKm", "weekdayFare", "holidayFare", "smartCardDiscountPct", "updatedAt"]
+    },
+    "ServiceAlert": {
+      "title": "ServiceAlert",
+      "description": "Operational service notice or disruption bulletin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lineId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "severity": { "type": "string", "enum": ["info", "advisory", "disruption"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "lineId", "severity", "title", "message", "active", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/favourites/{stationId}": {
+      "schema": { "$ref": "#/entities/FavouriteStation" },
+      "description": "User's bookmarked Delhi Metro stations."
+    },
+    "/users/{userId}/journeys/{journeyId}": {
+      "schema": { "$ref": "#/entities/JourneyHistoryEntry" },
+      "description": "User's route search and journey history."
+    },
+    "/metroOperators/{operatorId}": {
+      "schema": { "$ref": "#/entities/MetroOperator" },
+      "description": "Normalized transit operator master records."
+    },
+    "/metroLines/{lineId}": {
+      "schema": { "$ref": "#/entities/MetroLineEntity" },
+      "description": "Normalized metro lines and branch definitions."
+    },
+    "/metroStations/{stationId}": {
+      "schema": { "$ref": "#/entities/MetroStationEntity" },
+      "description": "Normalized operational metro stations."
+    },
+    "/stationLineMemberships/{membershipId}": {
+      "schema": { "$ref": "#/entities/StationLineMembership" },
+      "description": "Ordered station placement within metro lines and ring/branch loops."
+    },
+    "/stationConnections/{connectionId}": {
+      "schema": { "$ref": "#/entities/StationConnection" },
+      "description": "Adjacent track edges connecting stations."
+    },
+    "/interchangeConnections/{interchangeId}": {
+      "schema": { "$ref": "#/entities/InterchangeConnection" },
+      "description": "Paid/unpaid interchange transfers and pedestrian skywalk links."
+    },
+    "/travelTimeData/{travelTimeId}": {
+      "schema": { "$ref": "#/entities/TravelTimeData" },
+      "description": "Segment travel times with provenance source."
+    },
+    "/stationAliases/{aliasId}": {
+      "schema": { "$ref": "#/entities/StationAlias" },
+      "description": "Search aliases, Hindi names, abbreviations, and landmarks."
+    },
+    "/networkUpdates/{updateId}": {
+      "schema": { "$ref": "#/entities/NetworkUpdate" },
+      "description": "Network verification updates and Phase IV extension notices."
+    },
+    "/networkStations/{stationId}": {
+      "schema": { "$ref": "#/entities/ManagedStation" },
+      "description": "Admin-managed station additions and schedule/facility updates."
+    },
+    "/networkLines/{lineId}": {
+      "schema": { "$ref": "#/entities/ManagedLine" },
+      "description": "Admin-managed metro line statuses and additions."
+    },
+    "/fareRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/FareRuleConfig" },
+      "description": "Configurable DMRC fare slabs."
+    },
+    "/serviceAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/ServiceAlert" },
+      "description": "Verified operational service alerts and advisories."
+    }
+  }
+}

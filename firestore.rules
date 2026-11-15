@@ -1,0 +1,331 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'abhishek.gh2001@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.preferredLanguage in ['en', 'hi']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFavourite(data, userId) {
+      return data.keys().hasAll(['userId', 'stationId', 'stationName', 'addedAt'])
+        && data.keys().hasOnly(['userId', 'stationId', 'stationName', 'addedAt'])
+        && data.userId is string && data.userId == userId && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.stationId is string && isValidId(data.stationId)
+        && data.stationName is string && data.stationName.size() >= 1 && data.stationName.size() <= 120
+        && data.addedAt is timestamp;
+    }
+
+    function isValidJourney(data, userId) {
+      return data.keys().hasAll(['userId', 'fromStationId', 'fromStationName', 'toStationId', 'toStationName', 'durationMinutes', 'fareInr', 'interchanges', 'searchedAt'])
+        && data.keys().hasOnly(['userId', 'fromStationId', 'fromStationName', 'toStationId', 'toStationName', 'durationMinutes', 'fareInr', 'interchanges', 'searchedAt'])
+        && data.userId is string && data.userId == userId && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.fromStationId is string && data.fromStationId.size() >= 1 && data.fromStationId.size() <= 80
+        && data.fromStationName is string && data.fromStationName.size() >= 1 && data.fromStationName.size() <= 120
+        && data.toStationId is string && data.toStationId.size() >= 1 && data.toStationId.size() <= 80
+        && data.toStationName is string && data.toStationName.size() >= 1 && data.toStationName.size() <= 120
+        && data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 600
+        && data.fareInr is number && data.fareInr >= 0 && data.fareInr <= 500
+        && data.interchanges is number && data.interchanges >= 0 && data.interchanges <= 20
+        && data.searchedAt is timestamp;
+    }
+
+    function isValidManagedStation(data) {
+      return data.keys().hasAll(['id', 'name', 'hindiName', 'primaryLine', 'lat', 'lng', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'hindiName', 'primaryLine', 'lat', 'lng', 'firstTrain', 'lastTrain', 'parking', 'accessibility', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.hindiName is string && data.hindiName.size() >= 1 && data.hindiName.size() <= 120
+        && data.primaryLine is string && data.primaryLine.size() >= 1 && data.primaryLine.size() <= 40
+        && data.lat is number && data.lat >= 28.0 && data.lat <= 29.2
+        && data.lng is number && data.lng >= 76.5 && data.lng <= 78.0
+        && (!('firstTrain' in data) || (data.firstTrain is string && data.firstTrain.size() <= 20))
+        && (!('lastTrain' in data) || (data.lastTrain is string && data.lastTrain.size() <= 20))
+        && (!('parking' in data) || (data.parking is string && data.parking.size() <= 200))
+        && (!('accessibility' in data) || (data.accessibility is string && data.accessibility.size() <= 200))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidManagedLine(data) {
+      return data.keys().hasAll(['id', 'name', 'color', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'hindiName', 'color', 'status', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && (!('hindiName' in data) || (data.hindiName is string && data.hindiName.size() <= 80))
+        && data.color is string && data.color.size() >= 4 && data.color.size() <= 20
+        && data.status in ['operational', 'partial', 'maintenance']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFareRule(data) {
+      return data.keys().hasAll(['id', 'label', 'maxKm', 'weekdayFare', 'holidayFare', 'smartCardDiscountPct', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'label', 'maxKm', 'weekdayFare', 'holidayFare', 'smartCardDiscountPct', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 100
+        && data.maxKm is number && data.maxKm > 0 && data.maxKm <= 500
+        && data.weekdayFare is number && data.weekdayFare >= 0 && data.weekdayFare <= 500
+        && data.holidayFare is number && data.holidayFare >= 0 && data.holidayFare <= 500
+        && data.smartCardDiscountPct is number && data.smartCardDiscountPct >= 0 && data.smartCardDiscountPct <= 50
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServiceAlert(data) {
+      return data.keys().hasAll(['id', 'lineId', 'severity', 'title', 'message', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'lineId', 'severity', 'title', 'message', 'active', 'createdAt', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.lineId is string && data.lineId.size() >= 1 && data.lineId.size() <= 40
+        && data.severity in ['info', 'advisory', 'disruption']
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+        && data.message is string && data.message.size() >= 3 && data.message.size() <= 500
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNormalizedRecord(data, docId) {
+      return data.keys().hasAll(['id', 'updatedAt'])
+        && data.keys().size() <= 30
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.updatedAt is timestamp;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'updatedAt']);
+      allow delete: if false;
+
+      match /favourites/{stationId} {
+        allow get: if isValidId(userId) && isValidId(stationId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(stationId)
+          && isOwner(userId)
+          && isValidFavourite(incoming(), userId)
+          && incoming().addedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(stationId) && isOwner(userId);
+      }
+
+      match /journeys/{journeyId} {
+        allow get: if isValidId(userId) && isValidId(journeyId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(journeyId)
+          && isOwner(userId)
+          && isValidJourney(incoming(), userId)
+          && incoming().searchedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(journeyId) && isOwner(userId);
+      }
+    }
+
+    match /metroOperators/{operatorId} {
+      allow get: if isValidId(operatorId);
+      allow list: if true;
+      allow create, update: if isValidId(operatorId)
+        && isAdmin()
+        && isValidNormalizedRecord(incoming(), operatorId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(operatorId) && isAdmin();
+    }
+
+    match /metroLines/{lineId} {
+      allow get: if isValidId(lineId);
+      allow list: if true;
+      allow create, update: if isValidId(lineId)
+        && isAdmin()
+        && isValidNormalizedRecord(incoming(), lineId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(lineId) && isAdmin();
+    }
+
+    match /metroStations/{stationId} {
+      allow get: if isValidId(stationId);
+      allow list: if true;
+      allow create, update: if isValidId(stationId)
+        && isAdmin()
+        && isValidNormalizedRecord(incoming(), stationId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(stationId) && isAdmin();
+    }
+
+    match /stationLineMemberships/{membershipId} {
+      allow get: if isValidId(membershipId);
+      allow list: if true;
+      allow create, update: if isValidId(membershipId)
+        && isAdmin()
+        && isValidNormalizedRecord(incoming(), membershipId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(membershipId) && isAdmin();
+    }
+
+    match /stationConnections/{connectionId} {
+      allow get: if isValidId(connectionId);
+      allow list: if true;
+      allow create, update: if isValidId(connectionId)
+        && isAdmin()
+        && isValidNormalizedRecord(incoming(), connectionId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(connectionId) && isAdmin();
+    }
+
+    match /interchangeConnections/{interchangeId} {
+      allow get: if isValidId(interchangeId);
+      allow list: if true;
+      allow create, update: if isValidId(interchangeId)
+        && isAdmin()
+        && isValidNormalizedRecord(incoming(), interchangeId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(interchangeId) && isAdmin();
+    }
+
+    match /travelTimeData/{travelTimeId} {
+      allow get: if isValidId(travelTimeId);
+      allow list: if true;
+      allow create, update: if isValidId(travelTimeId)
+        && isAdmin()
+        && isValidNormalizedRecord(incoming(), travelTimeId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(travelTimeId) && isAdmin();
+    }
+
+    match /stationAliases/{aliasId} {
+      allow get: if isValidId(aliasId);
+      allow list: if true;
+      allow create, update: if isValidId(aliasId)
+        && isAdmin()
+        && isValidNormalizedRecord(incoming(), aliasId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(aliasId) && isAdmin();
+    }
+
+    match /networkUpdates/{updateId} {
+      allow get: if isValidId(updateId);
+      allow list: if true;
+      allow create, update: if isValidId(updateId)
+        && isAdmin()
+        && isValidNormalizedRecord(incoming(), updateId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(updateId) && isAdmin();
+    }
+
+    match /networkStations/{stationId} {
+      allow get: if isValidId(stationId);
+      allow list: if true;
+      allow create: if isValidId(stationId)
+        && isAdmin()
+        && isValidManagedStation(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(stationId)
+        && isAdmin()
+        && isValidManagedStation(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'hindiName', 'primaryLine', 'lat', 'lng', 'firstTrain', 'lastTrain', 'parking', 'accessibility', 'updatedAt']);
+      allow delete: if isValidId(stationId) && isAdmin();
+    }
+
+    match /networkLines/{lineId} {
+      allow get: if isValidId(lineId);
+      allow list: if true;
+      allow create: if isValidId(lineId)
+        && isAdmin()
+        && isValidManagedLine(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(lineId)
+        && isAdmin()
+        && isValidManagedLine(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'hindiName', 'color', 'status', 'updatedAt']);
+      allow delete: if isValidId(lineId) && isAdmin();
+    }
+
+    match /fareRules/{ruleId} {
+      allow get: if isValidId(ruleId);
+      allow list: if true;
+      allow create: if isValidId(ruleId)
+        && isAdmin()
+        && isValidFareRule(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(ruleId)
+        && isAdmin()
+        && isValidFareRule(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'maxKm', 'weekdayFare', 'holidayFare', 'smartCardDiscountPct', 'updatedAt']);
+      allow delete: if isValidId(ruleId) && isAdmin();
+    }
+
+    match /serviceAlerts/{alertId} {
+      allow get: if isValidId(alertId);
+      allow list: if true;
+      allow create: if isValidId(alertId)
+        && isAdmin()
+        && isValidServiceAlert(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(alertId)
+        && isAdmin()
+        && isValidServiceAlert(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lineId', 'severity', 'title', 'message', 'active', 'updatedAt']);
+      allow delete: if isValidId(alertId) && isAdmin();
+    }
+  }
+}
