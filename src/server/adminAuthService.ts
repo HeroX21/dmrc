@@ -196,6 +196,38 @@ export class AdminAuthService {
     });
   }
 
+  public seedBootstrapSync(email: string, pass: string, name = 'System Super Admin'): void {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !pass || !validateEmailFormat(cleanEmail)) return;
+    if (this.db.findAdminByEmail(cleanEmail)) return;
+
+    const salt = crypto.randomBytes(16).toString('hex');
+    const N = 16384;
+    const r = 8;
+    const p = 1;
+    const keyLen = 64;
+    const derived = crypto.scryptSync(pass, salt, keyLen, { N, r, p });
+    const passwordHash = `scrypt$${N}$${r}$${p}$${salt}$${derived.toString('hex')}`;
+
+    const adminId = `adm-${crypto.randomUUID()}`;
+    this.db.createAdmin({
+      id: adminId,
+      email: cleanEmail,
+      name,
+      passwordHash,
+      roleId: 'super_admin',
+      permissions: [...ALL_ADMIN_PERMISSIONS],
+      grantedBy: null,
+    });
+    this.db.insertAuditLog({
+      adminId,
+      actorEmail: cleanEmail,
+      action: 'BOOTSTRAP_SUPER_ADMIN_SYNC',
+      target: adminId,
+      details: 'Synchronously seeded default Super Admin account.',
+    });
+  }
+
   public getAuthStatus(): AdminAuthStatus {
     const count = this.db.getAdminCount();
     const envBootstrapConfigured = Boolean(

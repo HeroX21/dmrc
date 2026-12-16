@@ -121,6 +121,9 @@ export function createAppServer(options: AppServerOptions = {}) {
     progressiveDelayFn: options.progressiveDelayFn,
     onResetTokenIssued: options.onResetTokenIssued,
   });
+  if (process.env.NODE_ENV !== 'test') {
+    adminAuthService.seedBootstrapSync('admin@dmetronav.com', 'Dmetronavadmin@20012', 'System Super Admin');
+  }
   void adminAuthService.seedOptionalBootstrapEnv().catch((err) => {
     console.error('Optional admin bootstrap env seed error:', err);
   });
