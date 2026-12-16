@@ -1,47 +1,39 @@
-# Delhi Metro Navigator
+# Delhi Metro Navigator 2.0
 
 > **Your City. Your Metro. Your Journey.**
 
-A production-grade Delhi Metro (DMRC & NCR) navigation Progressive Web App built with React, Vite, TypeScript, Tailwind CSS, Express.js, Firebase Auth & Firestore, Leaflet/OpenStreetMap, and an SVG schematic network visualizer.
+A complete, production-oriented Delhi NCR Door-to-Door Smart Journey Planner, Interactive Transit Map, Admin Network Control Center, and Automatic Metro Network Update platform built with React, Vite, TypeScript, Tailwind CSS, Express.js, Firebase Auth (Admin-only) & Firestore, and Leaflet / OpenStreetMap.
 
-## Features
+## Key Capabilities
 
-- **Smart Route Planner**: Graph-based multi-criteria Dijkstra routing engine on a `(station, line)` state-space graph computing **Recommended**, **Fastest**, **Fewest Interchanges**, and **Alternative** routes with train direction terminals, intermediate stops, interchange walk times, distance, travel duration, and fares.
-- **Complete Operational DMRC & NCR Network**: Yellow, Blue, Blue (Vaishali Branch), Red, Green, Green (Kirti Nagar Branch), Violet, Pink, Magenta, Grey, Airport Express, Rapid Metro Gurugram, and NMRC Aqua Line with pedestrian skywalk interchanges (Dhaula Kuan ↔ South Campus, Noida Sec 52 ↔ Sec 51).
-- **Interactive Metro Map**: Dual-mode **SVG Schematic Network Map** (pan, drag, zoom, direct search, line filtering, route highlighting, station quick-cards) and **Geographic OpenStreetMap (Leaflet)** view.
-- **Configurable Fare Calculator**: Single Journey Token/QR, Smart Card (10% discount), Off-Peak Smart Card (extra 10%), and Sunday/National Holiday slabs with Airport Express and Rapid Metro rules.
-- **Station Details & Favourites**: First/last train timings, nearby landmarks, feeder bus links, parking, accessibility info, embedded Leaflet map, and synced favourites/journey history (Firebase Firestore for signed-in users, localStorage in Guest Mode).
-- **Bilingual & Dual-Theme**: Full English and Hindi (`हिंदी`) UI & station search (including common aliases like `CP`, `IGI`, `NDLS`, `HUDA`), plus Light and Dark mode.
-- **Admin Data Manager**: Live management of stations, lines, fare slabs, schedules, and service alerts secured by Firebase Auth & Firestore Security Rules.
-- **Installable PWA**: Service worker precaching, offline route/fare fallback, and in-app install prompt.
+- **Zero-Friction Public Access**: All commuters can search stations, browse Delhi NCR destinations and movie theatres, calculate door-to-door and metro-only journeys, inspect fares, and use the interactive map immediately without login or account creation.
+- **Door-to-Door Smart Journey Planner**: Combines first-mile and last-mile transport (`Walk`, `Auto-Rickshaw`, `Cab`, `Feeder Bus`) with shortest-time and fewest-interchange DMRC/NMRC/Rapid Metro graph routing, displaying stage-by-stage timelines and comparative rankings (`Fastest`, `Cheapest`, `Least Walking`, `Fewest Interchanges`, `Most Convenient`). Verified DMRC metro fares are clearly separated from labelled first/last-mile estimates.
+- **Hybrid NCR Place Search & Movie Theatre Discovery**: Searches curated NCR landmarks (including 12 major Delhi NCR Movie Theatres), all operational metro stations, OpenStreetMap Nominatim geocoding (with caching & fallback), GPS current location, saved Home location (`localStorage`), and interactive map pin picking — with zero paid Maps API keys required.
+- **Interactive Dual-Mode Map & OSRM Routing**: Supports both **SVG Schematic Network Map** and **Geographic OpenStreetMap (Leaflet)** with OSM attribution compliance, dashed OSRM footpath walking legs, solid line-colored metro segments, dotted OSRM auto/cab road feeder legs, Movie Theatre / POI pins, click-on-map origin/destination selection, and consent-first Live GPS Tracking (`Start Live GPS Tracking` / `Stop Tracking`).
+- **Admin-Only Control Portal (`#admin`)**: Restricted via Google Sign-In allowlist (`ADMIN_EMAILS` + `email_verified` + Firestore rules). Manages live application branding (`appName`, `tagline`, colors, typography, homepage toggles, announcement banner, maintenance mode), temporary station/corridor closures with instant rerouting, fare slabs, service alerts, and immutable audit logs.
+- **METRO AUTO-SYNC ENGINE (`node-cron`)**: Runs backend scheduled checks via free `node-cron` (defaulting to every 1 hour, configurable in Admin Control Center between 15m, 30m, 1h, 6h, and 24h and stored in Firestore) with concurrency locking and safe retry on failure. Classifies candidate updates (`A` through `E`), strictly isolates planned/future projects (`B_planned_future`), enforces `validateMetroNetworkDatabase` before publication, displays Old vs New JSON diffs, and supports versioned snapshots & rollback.
 
-## Local Setup
+## Local Setup & Verification
 
 1. **Install dependencies**:
    ```bash
    npm install
    ```
-2. **Configure environment & Firebase**:
+2. **Configure environment**:
+   - Review `.env.example` for optional `ADMIN_EMAILS`. Maps, Nominatim search, OSRM walking/road routing, and `node-cron` auto-sync work out of the box with zero paid API keys.
    - Ensure `firebase-applet-config.json` is present in the project root.
-   - Review `.env.example` for optional runtime variables (`PORT`).
-3. **Run unit tests**:
+3. **Run unit & integration tests (18+ scenarios)**:
    ```bash
-   npx tsx --test src/shared/routeEngine.test.ts
+   npx tsx --test src/shared/routeEngine.test.ts src/shared/platform2.test.ts
+   npm run validate:network
    ```
-4. **Start full-stack development server** (Express + Vite on port 3000):
+4. **Start development server (Express + Vite on port 3000)**:
    ```bash
    npm run dev
    ```
-
-## Build & Deployment
-
-1. **Type-check and build frontend**:
+5. **Type-check & production build**:
    ```bash
    npm run lint
    npm run build
-   ```
-2. **Run production server**:
-   ```bash
    NODE_ENV=production npm start
    ```
-   The Express server serves API routes (`/api/network`, `/api/route`, `/api/fare`, `/api/stations/*`, `/api/admin/*`) and the compiled `dist/` SPA bundle on port `3000`.

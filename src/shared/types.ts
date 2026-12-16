@@ -310,3 +310,337 @@ export interface JourneyRecord {
   interchanges: number;
   searchedAt: string;
 }
+
+// === Delhi Metro Navigator 2.0 Types ===
+
+export type DestinationCategory =
+  | 'movie_theatre'
+  | 'shopping_mall'
+  | 'restaurant'
+  | 'hospital'
+  | 'college_university'
+  | 'school'
+  | 'office_park'
+  | 'airport'
+  | 'railway_station'
+  | 'bus_terminal'
+  | 'hotel'
+  | 'tourist_attraction'
+  | 'custom_address';
+
+export interface PlaceLocation {
+  id: string;
+  name: string;
+  address: string;
+  category: DestinationCategory | 'metro_station' | 'current_location' | 'home_location';
+  lat: number;
+  lng: number;
+  stationId?: string;
+  source?: 'curated' | 'nominatim' | 'overpass' | 'gps' | 'map_pin' | 'metro';
+  tags?: string[];
+}
+
+export interface DestinationWithMetroInfo extends PlaceLocation {
+  nearestStation: MetroStation;
+  distanceFromStationKm: number;
+  walkMinutesFromStation: number;
+}
+
+export type MultimodalModeId =
+  | 'walk_metro_walk'
+  | 'auto_metro_walk'
+  | 'cab_metro_walk'
+  | 'bus_metro_walk'
+  | 'direct_walk'
+  | 'direct_cab';
+
+export interface JourneyLeg {
+  id: string;
+  stepNumber: number;
+  mode: 'walk' | 'auto' | 'cab' | 'bus' | 'metro' | 'interchange';
+  title: string;
+  instruction: string;
+  fromName: string;
+  toName: string;
+  fromLatLng: [number, number];
+  toLatLng: [number, number];
+  distanceKm: number;
+  durationMinutes: number;
+  lineId?: string;
+  lineName?: string;
+  lineColor?: string;
+  directionTerminal?: string;
+  stationsCount?: number;
+  stationsPassed?: MetroStation[];
+  paidAreaTransfer?: boolean;
+  estimatedCostInr?: number;
+  isCostEstimate?: boolean;
+  verifiedMetroFareInr?: number;
+  pathCoordinates: [number, number][];
+}
+
+export type MultimodalRankingTag =
+  | 'Fastest'
+  | 'Cheapest'
+  | 'Least Walking'
+  | 'Fewest Interchanges'
+  | 'Most Convenient';
+
+export interface DoorToDoorJourneyOption {
+  id: string;
+  modeId: MultimodalModeId;
+  modeLabel: string;
+  modeDescription: string;
+  rankingTags: MultimodalRankingTag[];
+  origin: PlaceLocation;
+  destination: PlaceLocation;
+  boardingStation?: MetroStation;
+  alightingStation?: MetroStation;
+  metroRoute?: RouteOption;
+  legs: JourneyLeg[];
+  totalMinutes: number;
+  totalWalkingMinutes: number;
+  waitingAndTransferMinutes: number;
+  totalWalkingKm: number;
+  totalMetroDistanceKm: number;
+  totalDistanceKm: number;
+  interchangeCount: number;
+  verifiedMetroFareInr: number;
+  verifiedSmartCardFareInr: number;
+  estimatedFirstLastMileInr: number;
+  estimatedTotalCostInr: number;
+  etaIso: string;
+  costDisclaimer: string;
+  closureWarnings: string[];
+}
+
+export interface AppSettings {
+  appName: string;
+  tagline: string;
+  logoUrl: string;
+  faviconUrl: string;
+  primaryColor: string;
+  secondaryColor: string;
+  lightBackgroundColor: string;
+  darkBackgroundColor: string;
+  fontFamily: 'Plus Jakarta Sans' | 'DM Sans' | 'System UI';
+  defaultTheme: 'light' | 'dark';
+  navStyle: 'top-bar' | 'compact';
+  homepageSections: {
+    showNetworkOverview: boolean;
+    showServiceAlerts: boolean;
+    showPopularDestinations: boolean;
+    showNearbyStations: boolean;
+    showFavourites: boolean;
+    showRecentJourneys: boolean;
+  };
+  features: {
+    doorToDoorPlanner: boolean;
+    movieTheatresDiscovery: boolean;
+    multimodalEstimates: boolean;
+    liveGpsTrackingOptIn: boolean;
+    interactiveMap: boolean;
+    fareCalculator: boolean;
+  };
+  mapDefaults: {
+    defaultMode: 'schematic' | 'geographic';
+    mapStyle: 'standard' | 'voyager' | 'dark_matter';
+    defaultZoom: number;
+    showDestinationPins: boolean;
+  };
+  journeyTimeConfig: {
+    averageTrainSpeedKmh: number;
+    stationDwellSeconds: number;
+    defaultInterchangeWalkMinutes: number;
+    walkingSpeedKmh: number;
+  };
+  routePreferences: {
+    defaultMode: MultimodalModeId;
+    preferFewestInterchanges: boolean;
+    maxWalkKmBeforeAuto: number;
+  };
+  apiIntegrations: {
+    osmNominatimEnabled: boolean;
+    osmOverpassEnabled: boolean;
+    osmOsrmEnabled: boolean;
+  };
+  announcement: {
+    enabled: boolean;
+    text: string;
+    severity: 'info' | 'advisory' | 'disruption';
+  };
+  maintenanceMode: {
+    enabled: boolean;
+    message: string;
+  };
+  appVersion: string;
+  updatedAt: string;
+}
+
+export type AdminRoleId = 'super_admin' | 'admin';
+
+export type AdminPermissionKey =
+  | 'manage_lines'
+  | 'manage_stations'
+  | 'manage_interchanges'
+  | 'manage_fares'
+  | 'manage_journey_time'
+  | 'manage_sync'
+  | 'manage_map_config'
+  | 'manage_branding'
+  | 'manage_app_settings'
+  | 'manage_admins'
+  | 'view_audit_logs';
+
+export interface AdminRoleDefinition {
+  id: AdminRoleId;
+  name: string;
+  description: string;
+  defaultPermissions: AdminPermissionKey[];
+}
+
+export interface AdminAccountRecord {
+  id: string;
+  email: string;
+  name: string;
+  role: AdminRoleId;
+  permissions: AdminPermissionKey[];
+  isActive: boolean;
+  failedLoginAttempts: number;
+  lockedUntil: string | null;
+  lastLoginAt: string | null;
+  activeSessionsCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminSessionRecord {
+  id: string;
+  adminId: string;
+  rememberMe: boolean;
+  userAgent: string;
+  ipAddress: string;
+  expiresAt: string;
+  lastActiveAt: string;
+  createdAt: string;
+  isCurrent?: boolean;
+}
+
+export interface AdminAuthStatus {
+  hasPasswordAdmin: boolean;
+  allowBootstrap: boolean;
+  googleAdminSignInEnabled: boolean;
+}
+
+export interface AuthenticatedAdminProfile {
+  id: string;
+  email: string;
+  name: string;
+  role: AdminRoleId;
+  permissions: AdminPermissionKey[];
+  authMethod: 'password' | 'firebase_google';
+  sessionId?: string;
+  csrfToken?: string;
+}
+
+export interface StationClosureRule {
+  id: string;
+  targetType: 'station' | 'line';
+  targetId: string;
+  targetName: string;
+  reason: string;
+  active: boolean;
+  updatedAt: string;
+}
+
+export type UpdateChangeCategory =
+  | 'A_operational_confirmed'
+  | 'B_planned_future'
+  | 'C_construction_renovation'
+  | 'D_temporary_disruption'
+  | 'E_unverified_report';
+
+export type UpdateEntityType =
+  | 'station'
+  | 'line'
+  | 'extension'
+  | 'interchange'
+  | 'fare'
+  | 'disruption'
+  | 'project';
+
+export interface NetworkUpdateProposal {
+  id: string;
+  title: string;
+  summary: string;
+  category: UpdateChangeCategory;
+  entityType: UpdateEntityType;
+  changeType: 'add' | 'update' | 'status_change' | 'advisory';
+  status: 'pending' | 'approved' | 'rejected' | 'blocked_validation';
+  autoEligible: boolean;
+  entersOperationalRouting: boolean;
+  sourceId: string;
+  sourceName: string;
+  sourceUrl: string;
+  collectionTimestamp: string;
+  publicationTimestamp: string;
+  verificationStatus: 'verified_official' | 'advisory_notice' | 'planned_only' | 'unverified';
+  versionNumber: string;
+  dedupeKey: string;
+  previousValue: Record<string, unknown> | null;
+  newValue: Record<string, unknown>;
+  validationErrors: string[];
+  reviewedBy?: string;
+  reviewedAt?: string;
+}
+
+export interface DataSourceConfig {
+  id: string;
+  name: string;
+  operator: OperatorId | 'PIB';
+  url: string;
+  adapterType: 'html_press' | 'rss_feed' | 'json_feed' | 'network_page';
+  enabled: boolean;
+  trustLevel: 'official_primary' | 'official_government' | 'advisory';
+  health: 'reachable' | 'degraded' | 'unavailable' | 'idle';
+  lastCheckedAt: string | null;
+  lastStatusNote: string;
+}
+
+export type AllowedSyncIntervalMinutes = 15 | 30 | 60 | 360 | 1440;
+
+export type SyncEngineStatus = 'idle' | 'running' | 'success' | 'partial_failure' | 'failed';
+
+export interface SyncJobRecord {
+  id: string;
+  trigger: 'manual' | 'scheduled' | 'retry';
+  triggeredBy: string;
+  startedAt: string;
+  finishedAt: string;
+  status: 'success' | 'partial_failure' | 'failed';
+  sourcesChecked: number;
+  sourcesHealthy: number;
+  proposalsCreated: number;
+  errors: string[];
+}
+
+export interface NetworkVersionSnapshot {
+  versionId: string;
+  versionNumber: string;
+  createdAt: string;
+  createdBy: string;
+  summary: string;
+  stationsCount: number;
+  linesCount: number;
+  dataset: NetworkDataset;
+}
+
+export interface AdminAuditLog {
+  id: string;
+  actorEmail: string;
+  action: string;
+  target: string;
+  details: string;
+  timestamp: string;
+}
+

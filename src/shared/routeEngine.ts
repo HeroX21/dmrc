@@ -6,6 +6,7 @@ import {
 } from '../data/dmrcNetwork.ts';
 import { calculateFare, haversineDistanceKm } from './fareEngine.ts';
 import type {
+  AppSettings,
   FareConfig,
   InterchangeInstruction,
   MetroLine,
@@ -51,7 +52,8 @@ function parseKey(key: string): { stationId: string; lineId: string } {
 
 function buildStateGraph(
   stations: MetroStation[],
-  lines: MetroLine[]
+  lines: MetroLine[],
+  journeyTimeConfig?: AppSettings['journeyTimeConfig']
 ): {
   adj: Map<string, GraphNodeEdge[]>;
   stationMap: Map<string, MetroStation>;
@@ -138,8 +140,16 @@ function buildStateGraph(
       const straightDist = haversineDistanceKm(stA.lat, stA.lng, stB.lat, stB.lng);
       const trackDist = Math.max(0.65, Math.round(straightDist * 1.18 * 100) / 100);
       const isAirport = lineId === 'airport';
+      const customSpeed = journeyTimeConfig?.averageTrainSpeedKmh;
+      const customDwell = journeyTimeConfig?.stationDwellSeconds;
+      const hasCustomTiming =
+        journeyTimeConfig &&
+        (customSpeed !== 34 || customDwell !== 25);
+
       const minutes = isAirport
         ? Math.max(2, Math.round((trackDist * 0.9 + 0.6) * 10) / 10)
+        : hasCustomTiming && customSpeed && customDwell
+        ? Math.max(1.2, Math.round(((trackDist / customSpeed) * 60 + customDwell / 60) * 10) / 10)
         : Math.max(1.5, Math.round((trackDist * 1.85 + 0.55) * 10) / 10);
 
       const keyA = makeKey(aId, lineId);
@@ -174,9 +184,10 @@ function buildStateGraph(
   }
 
   // 2. Same-station line transfers
+  const defaultWalk = journeyTimeConfig?.defaultInterchangeWalkMinutes ?? 4;
   for (const st of stations) {
     if (st.operationalStatus === 'maintenance' || st.lines.length < 2) continue;
-    const walkMin = st.interchangeWalkMinutes ?? 4;
+    const walkMin = st.interchangeWalkMinutes ?? defaultWalk;
     for (let i = 0; i < st.lines.length; i++) {
       for (let j = 0; j < st.lines.length; j++) {
         if (i === j) continue;
@@ -692,7 +703,7 @@ export function findMetroRoutes(
   stations: MetroStation[],
   lines: MetroLine[],
   fareConfig: FareConfig,
-  options?: { isHoliday?: boolean }
+  options?: { isHoliday?: boolean; journeyTimeConfig?: AppSettings['journeyTimeConfig'] }
 ): RouteSearchOutput {
   if (!fromStationId || !toStationId) {
     return {
@@ -710,7 +721,8 @@ export function findMetroRoutes(
 
   const { adj, stationMap, lineMap, lineOrders, lineBranches } = buildStateGraph(
     stations,
-    lines
+    lines,
+    options?.journeyTimeConfig
   );
   const fromStation = stationMap.get(fromStationId);
   const toStation = stationMap.get(toStationId);

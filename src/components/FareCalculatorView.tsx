@@ -15,7 +15,6 @@ export const FareCalculatorView: React.FC = () => {
     setFromStationId,
     setToStationId,
     swapStations,
-    setActiveTab,
   } = useMetro();
 
   const [isHoliday, setIsHoliday] = useState<boolean>(false);
@@ -107,14 +106,6 @@ export const FareCalculatorView: React.FC = () => {
                 <span>{t.holidayFare}</span>
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('admin')}
-              className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
-            >
-              Edit Fare Rules in Admin
-            </button>
           </div>
 
           {/* Fare Calculation Result */}

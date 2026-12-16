@@ -3,12 +3,17 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
   Compass,
+  Film,
   Layers,
+  LocateFixed,
   MapPin,
   Minus,
+  Navigation,
   Plus,
+  Radio,
   RotateCcw,
   Search,
+  Square,
   TrainFront,
   X,
 } from 'lucide-react';
@@ -18,8 +23,9 @@ import {
   LINE_STATION_ORDERS,
   PEDESTRIAN_INTERCHANGES,
 } from '../data/dmrcNetwork.ts';
-import { searchStations } from '../shared/searchEngine.ts';
-import type { MetroStation } from '../shared/types.ts';
+import { NCR_DESTINATIONS } from '../data/ncrDestinations.ts';
+import { findNearestStations, searchStations } from '../shared/searchEngine.ts';
+import type { MetroStation, PlaceLocation } from '../shared/types.ts';
 import { LineIndicator } from './LineIndicator.tsx';
 
 export const MetroMapView: React.FC = () => {
@@ -28,23 +34,45 @@ export const MetroMapView: React.FC = () => {
     language,
     lines,
     stations,
+    appSettings,
     fromStationId,
     toStationId,
     setFromStationId,
     setToStationId,
     activeRoute,
+    activeMultimodalRoute,
+    originPlace,
+    destinationPlace,
+    setOriginPlace,
+    setDestinationPlace,
     calculateAndOpenRoute,
+    calculateDoorToDoorRoute,
     openStationDetails,
     getStationById,
     theme,
+    mapPickTarget,
+    setMapPickTarget,
+    userGpsLocation,
+    setUserGpsLocation,
+    liveTrackingEnabled,
+    setLiveTrackingEnabled,
   } = useMetro();
 
-  const [mapMode, setMapMode] = useState<'schematic' | 'geographic'>('schematic');
+  const [mapMode, setMapMode] = useState<'schematic' | 'geographic'>(
+    activeMultimodalRoute || mapPickTarget
+      ? 'geographic'
+      : appSettings.mapDefaults.defaultMode
+  );
   const [selectedLineFilter, setSelectedLineFilter] = useState<string>('all');
   const [mapSearch, setMapSearch] = useState<string>('');
+  const [showDestinationPins, setShowDestinationPins] = useState<boolean>(
+    appSettings.mapDefaults.showDestinationPins
+  );
   const [inspectedStationId, setInspectedStationId] = useState<string | null>(
     activeRoute?.fromStation.id ?? null
   );
+  const [trackingError, setTrackingError] = useState<string>('');
+  const [tileWarning, setTileWarning] = useState<string>('');
 
   // Schematic Pan & Zoom state
   const [zoom, setZoom] = useState<number>(1.0);
@@ -60,6 +88,60 @@ export const MetroMapView: React.FC = () => {
   // Leaflet container ref
   const leafletContainerRef = useRef<HTMLDivElement>(null);
   const leafletMapRef = useRef<L.Map | null>(null);
+  const gpsWatchIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (mapPickTarget) {
+      setMapMode('geographic');
+    }
+  }, [mapPickTarget]);
+
+  // Opt-in Live GPS Journey Tracking (NEVER runs unless user explicitly activates)
+  useEffect(() => {
+    if (!liveTrackingEnabled) {
+      if (gpsWatchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+        gpsWatchIdRef.current = null;
+      }
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      setTrackingError('Live GPS tracking is not supported by this browser.');
+      setLiveTrackingEnabled(false);
+      return;
+    }
+
+    setTrackingError('');
+    setMapMode('geographic');
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        setUserGpsLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      },
+      (err) => {
+        setTrackingError(
+          err.code === 1
+            ? 'Location permission declined — Live GPS tracking stopped.'
+            : 'Unable to acquire continuous GPS signal.'
+        );
+        setLiveTrackingEnabled(false);
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+    gpsWatchIdRef.current = watchId;
+
+    return () => {
+      if (gpsWatchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+        gpsWatchIdRef.current = null;
+      }
+    };
+  }, [liveTrackingEnabled, setLiveTrackingEnabled, setUserGpsLocation]);
+
+  const nearestToLiveGps = useMemo(() => {
+    if (!userGpsLocation) return null;
+    return findNearestStations(userGpsLocation.lat, userGpsLocation.lng, stations, 1)[0] ?? null;
+  }, [userGpsLocation, stations]);
 
   const stationById = useMemo(() => {
     const map = new Map<string, MetroStation>();
@@ -81,7 +163,6 @@ export const MetroMapView: React.FC = () => {
     setInspectedStationId(st.id);
     const targetZoom = Math.max(1.5, zoom);
     setZoom(targetZoom);
-    // Center around viewBox (1640 x 1120)
     const cx = 820;
     const cy = 560;
     setPan({
@@ -95,7 +176,26 @@ export const MetroMapView: React.FC = () => {
     }
   };
 
-  // Build SVG polylines per metro line (including branch/ring closures)
+  const handleLocateOnGeographic = () => {
+    if (!navigator.geolocation) return;
+    setMapMode('geographic');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setUserGpsLocation({ lat, lng });
+        if (leafletMapRef.current) {
+          leafletMapRef.current.setView([lat, lng], 14, { animate: true });
+        }
+      },
+      () => {
+        setTrackingError('Location permission denied. Showing Central Delhi NCR view.');
+      },
+      { enableHighAccuracy: false, timeout: 6000 }
+    );
+  };
+
+  // Build SVG polylines per metro line
   const linePolylines = useMemo(() => {
     return lines.map((line) => {
       const staticOrder = LINE_STATION_ORDERS[line.id];
@@ -155,6 +255,10 @@ export const MetroMapView: React.FC = () => {
     );
   }, [stationById]);
 
+  useEffect(() => {
+    setShowDestinationPins(appSettings.mapDefaults.showDestinationPins);
+  }, [appSettings.mapDefaults.showDestinationPins]);
+
   // Mount & update Leaflet OpenStreetMap when in Geographic mode
   useEffect(() => {
     if (mapMode !== 'geographic' || !leafletContainerRef.current) return;
@@ -164,27 +268,82 @@ export const MetroMapView: React.FC = () => {
       leafletMapRef.current = null;
     }
 
+    const initialZoom = Number.isFinite(appSettings.mapDefaults.defaultZoom)
+      ? Math.min(17, Math.max(9, appSettings.mapDefaults.defaultZoom))
+      : 11;
+
     const map = L.map(leafletContainerRef.current, {
-      center: [28.628, 77.215],
-      zoom: 11,
+      center: userGpsLocation
+        ? [userGpsLocation.lat, userGpsLocation.lng]
+        : [28.628, 77.215],
+      zoom: initialZoom,
       zoomControl: true,
     });
     leafletMapRef.current = map;
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 18,
-    }).addTo(map);
+    setTileWarning('');
+    const style = appSettings.mapDefaults.mapStyle ?? 'standard';
+    const tileUrl =
+      style === 'voyager'
+        ? 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
+        : style === 'dark_matter'
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const attribution =
+      style === 'standard'
+        ? '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors'
+        : '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors &copy; CARTO';
 
-    // Draw line polylines (main + branch/ring closures)
+    const tileLayer = L.tileLayer(tileUrl, {
+      attribution,
+      minZoom: 9,
+      maxZoom: 19,
+      crossOrigin: true,
+    });
+    tileLayer.on('tileerror', () => {
+      setTileWarning('OpenStreetMap tiles are temporarily unavailable; transit lines and stations remain active.');
+    });
+    tileLayer.addTo(map);
+
+    // Handle Pick Origin / Destination on Map click
+    if (mapPickTarget) {
+      map.on('click', async (ev: L.LeafletMouseEvent) => {
+        const { lat, lng } = ev.latlng;
+        let place: PlaceLocation = {
+          id: `pin-${lat.toFixed(4)}-${lng.toFixed(4)}`,
+          name: `Pinned Point (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
+          address: 'Picked from interactive map',
+          category: 'custom_address',
+          lat,
+          lng,
+          source: 'map_pin',
+        };
+        try {
+          const res = await fetch(
+            `/api/places/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.place) place = data.place;
+          }
+        } catch {
+          // Offline pin works directly
+        }
+        if (mapPickTarget === 'origin') setOriginPlace(place);
+        else setDestinationPlace(place);
+        setMapPickTarget(null);
+      });
+    }
+
+    // Draw base metro lines
     for (const { line, coords, branchPolylines } of linePolylines) {
       if (selectedLineFilter !== 'all' && line.id !== selectedLineFilter) continue;
       const latLngs: [number, number][] = coords.map((s) => [s.lat, s.lng]);
       if (latLngs.length >= 2) {
         L.polyline(latLngs, {
           color: line.color,
-          weight: activeRoute ? 3 : 4.5,
-          opacity: activeRoute ? 0.35 : 0.85,
+          weight: activeRoute || activeMultimodalRoute ? 3 : 4.5,
+          opacity: activeRoute || activeMultimodalRoute ? 0.35 : 0.85,
         }).addTo(map);
       }
       for (const b of branchPolylines) {
@@ -192,14 +351,14 @@ export const MetroMapView: React.FC = () => {
         if (bLatLngs.length >= 2) {
           L.polyline(bLatLngs, {
             color: line.color,
-            weight: activeRoute ? 3 : 4.5,
-            opacity: activeRoute ? 0.35 : 0.85,
+            weight: activeRoute || activeMultimodalRoute ? 3 : 4.5,
+            opacity: activeRoute || activeMultimodalRoute ? 0.35 : 0.85,
           }).addTo(map);
         }
       }
     }
 
-    // Draw dashed unpaid pedestrian/skywalk transfer corridors
+    // Pedestrian skywalk transfers
     for (const ped of pedestrianLinks) {
       L.polyline(
         [
@@ -215,10 +374,43 @@ export const MetroMapView: React.FC = () => {
       ).addTo(map);
     }
 
-    // Highlight active route segments on Leaflet
-    if (activeRoute) {
+    // Multimodal Door-to-Door polylines (dashed walk, solid metro, dotted road auto/cab/bus)
+    const boundsPoints: [number, number][] = [];
+    if (activeMultimodalRoute) {
+      for (const leg of activeMultimodalRoute.legs) {
+        if (leg.pathCoordinates.length < 2) continue;
+        leg.pathCoordinates.forEach((p) => boundsPoints.push(p));
+
+        if (leg.mode === 'metro') {
+          L.polyline(leg.pathCoordinates, {
+            color: leg.lineColor ?? '#2563EB',
+            weight: 7,
+            opacity: 1,
+          }).addTo(map);
+        } else if (leg.mode === 'walk' || leg.mode === 'interchange') {
+          L.polyline(leg.pathCoordinates, {
+            color: '#0F172A',
+            weight: 4,
+            dashArray: '6, 8',
+            opacity: 0.9,
+          })
+            .bindTooltip(`${leg.title} (${leg.durationMinutes} min)`)
+            .addTo(map);
+        } else {
+          L.polyline(leg.pathCoordinates, {
+            color: leg.mode === 'auto' ? '#D97706' : leg.mode === 'cab' ? '#7C3AED' : '#0EA5E9',
+            weight: 4.5,
+            dashArray: '3, 7',
+            opacity: 0.95,
+          })
+            .bindTooltip(`${leg.title} (${leg.durationMinutes} min)`)
+            .addTo(map);
+        }
+      }
+    } else if (activeRoute) {
       for (const seg of activeRoute.segments) {
         const segLatLngs: [number, number][] = seg.stations.map((s) => [s.lat, s.lng]);
+        segLatLngs.forEach((p) => boundsPoints.push(p));
         L.polyline(segLatLngs, {
           color: seg.lineColor,
           weight: 7,
@@ -229,14 +421,11 @@ export const MetroMapView: React.FC = () => {
 
     // Station markers
     for (const st of stations) {
-      if (selectedLineFilter !== 'all' && !st.lines.includes(selectedLineFilter)) {
-        continue;
-      }
+      if (selectedLineFilter !== 'all' && !st.lines.includes(selectedLineFilter)) continue;
       const isSource = st.id === fromStationId;
       const isDest = st.id === toStationId;
       const isOnRoute = activeRouteStationSet.has(st.id);
-      const primaryColor =
-        lines.find((l) => l.id === st.lines[0])?.color ?? '#2563EB';
+      const primaryColor = lines.find((l) => l.id === st.lines[0])?.color ?? '#2563EB';
 
       const marker = L.circleMarker([st.lat, st.lng], {
         radius: isSource || isDest ? 8 : st.isInterchange || isOnRoute ? 6 : 4,
@@ -246,23 +435,68 @@ export const MetroMapView: React.FC = () => {
         fillOpacity: 1,
       }).addTo(map);
 
-      marker.bindTooltip(`${st.name} (${st.hindiName})`, {
-        direction: 'top',
-        offset: [0, -6],
-      });
-      marker.on('click', () => {
-        setInspectedStationId(st.id);
-      });
+      marker.bindTooltip(`${st.name} (${st.hindiName})`, { direction: 'top', offset: [0, -6] });
+      marker.on('click', () => setInspectedStationId(st.id));
     }
 
-    if (activeRoute && activeRoute.allStationIds.length >= 2) {
-      const routePoints = activeRoute.allStationIds
-        .map((id) => stationById.get(id))
-        .filter((s): s is MetroStation => Boolean(s))
-        .map((s) => [s.lat, s.lng] as [number, number]);
-      if (routePoints.length >= 2) {
-        map.fitBounds(L.latLngBounds(routePoints), { padding: [40, 40] });
+    // Destination & Movie Theatre POI pins
+    if (showDestinationPins) {
+      for (const dest of NCR_DESTINATIONS) {
+        L.circleMarker([dest.lat, dest.lng], {
+          radius: 5.5,
+          color: '#FFFFFF',
+          weight: 2,
+          fillColor: dest.category === 'movie_theatre' ? '#E11D48' : '#7C3AED',
+          fillOpacity: 0.9,
+        })
+          .bindTooltip(`${dest.name} (${dest.category.replace('_', ' ')})`)
+          .on('click', () => {
+            setDestinationPlace(dest);
+            calculateDoorToDoorRoute(originPlace ?? undefined, dest);
+          })
+          .addTo(map);
       }
+    }
+
+    // Origin & Destination Pin Markers
+    if (originPlace) {
+      L.circleMarker([originPlace.lat, originPlace.lng], {
+        radius: 9,
+        color: '#FFFFFF',
+        weight: 3,
+        fillColor: '#16A34A',
+        fillOpacity: 1,
+      })
+        .bindTooltip(`Origin: ${originPlace.name}`, { permanent: false })
+        .addTo(map);
+    }
+    if (destinationPlace) {
+      L.circleMarker([destinationPlace.lat, destinationPlace.lng], {
+        radius: 9,
+        color: '#FFFFFF',
+        weight: 3,
+        fillColor: '#DC2626',
+        fillOpacity: 1,
+      })
+        .bindTooltip(`Destination: ${destinationPlace.name}`, { permanent: false })
+        .addTo(map);
+    }
+
+    // Current / Live GPS User Marker
+    if (userGpsLocation) {
+      L.circleMarker([userGpsLocation.lat, userGpsLocation.lng], {
+        radius: 10,
+        color: '#FFFFFF',
+        weight: 3,
+        fillColor: '#2563EB',
+        fillOpacity: 1,
+      })
+        .bindTooltip(liveTrackingEnabled ? 'Live GPS Position (Tracking Active)' : 'Your Location')
+        .addTo(map);
+    }
+
+    if (boundsPoints.length >= 2 && !liveTrackingEnabled) {
+      map.fitBounds(L.latLngBounds(boundsPoints), { padding: [45, 45] });
     }
 
     return () => {
@@ -279,13 +513,24 @@ export const MetroMapView: React.FC = () => {
     fromStationId,
     toStationId,
     activeRoute,
+    activeMultimodalRoute,
     activeRouteStationSet,
     stationById,
+    originPlace,
+    destinationPlace,
+    showDestinationPins,
+    mapPickTarget,
+    userGpsLocation,
+    liveTrackingEnabled,
+    appSettings.mapDefaults.defaultZoom,
+    appSettings.mapDefaults.mapStyle,
+    setOriginPlace,
+    setDestinationPlace,
+    setMapPickTarget,
+    calculateDoorToDoorRoute,
   ]);
 
-  const inspectedStation = inspectedStationId
-    ? getStationById(inspectedStationId)
-    : null;
+  const inspectedStation = inspectedStationId ? getStationById(inspectedStationId) : null;
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-5 sm:py-6 space-y-4">
@@ -294,10 +539,10 @@ export const MetroMapView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-              Delhi NCR Interactive Metro Map
+              Delhi NCR Interactive Metro &amp; Multimodal Map
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Pan, zoom, filter corridors, or tap any station for timings and routes
+              Dashed lines show walking legs · Solid colors show metro lines · Dotted paths show auto/cab links
             </p>
           </div>
 
@@ -328,8 +573,58 @@ export const MetroMapView: React.FC = () => {
               </button>
             </div>
 
+            {mapMode === 'geographic' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowDestinationPins((p) => !p)}
+                  className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                    showDestinationPins
+                      ? 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+                      : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Theatres &amp; POIs</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleLocateOnGeographic}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Locate Me</span>
+                </button>
+              </>
+            )}
+
+            {appSettings.features.liveGpsTrackingOptIn && (
+              <button
+                type="button"
+                onClick={() => setLiveTrackingEnabled(!liveTrackingEnabled)}
+                className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  liveTrackingEnabled
+                    ? 'bg-red-600 text-white hover:bg-red-700'
+                    : 'bg-[#0B2545] dark:bg-blue-600 text-white hover:opacity-95'
+                }`}
+              >
+                {liveTrackingEnabled ? (
+                  <>
+                    <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+                    <span>Stop Tracking</span>
+                  </>
+                ) : (
+                  <>
+                    <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Start Live GPS Tracking</span>
+                  </>
+                )}
+              </button>
+            )}
+
             {/* Direct Map Search */}
-            <div className="relative w-56 sm:w-64">
+            <div className="relative w-52 sm:w-60">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400"
                 aria-hidden="true"
@@ -366,6 +661,63 @@ export const MetroMapView: React.FC = () => {
           </div>
         </div>
 
+        {/* Map Pick Origin/Dest & Live GPS Status Strip */}
+        {(mapPickTarget || liveTrackingEnabled || trackingError || (originPlace && destinationPlace && mapMode === 'geographic')) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              {mapPickTarget ? (
+                <span className="font-semibold text-blue-700 dark:text-blue-400">
+                  Click anywhere on the map to set {mapPickTarget === 'origin' ? 'Origin' : 'Destination'} pin
+                  <button
+                    type="button"
+                    onClick={() => setMapPickTarget(null)}
+                    className="ml-2 underline"
+                  >
+                    Cancel
+                  </button>
+                </span>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setMapPickTarget('origin')}
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    Pick Origin Pin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMapPickTarget('destination')}
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    Pick Destination Pin
+                  </button>
+                </>
+              )}
+
+              {liveTrackingEnabled && nearestToLiveGps && (
+                <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                  Live GPS Active · Nearest: {nearestToLiveGps.station.name} ({nearestToLiveGps.distanceKm.toFixed(2)} km)
+                </span>
+              )}
+              {trackingError && (
+                <span className="text-amber-700 dark:text-amber-400">{trackingError}</span>
+              )}
+            </div>
+
+            {originPlace && destinationPlace && (
+              <button
+                type="button"
+                onClick={() => calculateDoorToDoorRoute(originPlace, destinationPlace)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B2545] dark:bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                <Navigation className="h-3 w-3" aria-hidden="true" />
+                <span>Calculate Door-to-Door Route</span>
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Line Filter Buttons */}
         <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto sm:overflow-visible pb-1">
           <button
@@ -385,9 +737,7 @@ export const MetroMapView: React.FC = () => {
               <button
                 key={line.id}
                 type="button"
-                onClick={() =>
-                  setSelectedLineFilter(active ? 'all' : line.id)
-                }
+                onClick={() => setSelectedLineFilter(active ? 'all' : line.id)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors ${
                   active
                     ? 'border-slate-900 dark:border-white bg-slate-900/5 dark:bg-white/10 text-slate-900 dark:text-white'
@@ -405,8 +755,14 @@ export const MetroMapView: React.FC = () => {
         </div>
       </div>
 
+      {tileWarning && mapMode === 'geographic' && (
+        <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-200">
+          {tileWarning}
+        </div>
+      )}
+
       {/* Main Interactive Map Viewport */}
-      <div className="relative rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1222] overflow-hidden shadow-xs h-[560px] sm:h-[640px]">
+      <div className="relative rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1222] overflow-hidden shadow-xs h-[460px] sm:h-[580px] lg:h-[640px]">
         {mapMode === 'schematic' ? (
           <>
             {/* Zoom Controls */}
@@ -440,7 +796,6 @@ export const MetroMapView: React.FC = () => {
               </button>
             </div>
 
-            {/* Active Route Legend Banner */}
             {activeRoute && (
               <div className="absolute top-4 left-4 z-20 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 px-3.5 py-2.5 shadow-md backdrop-blur-xs max-w-xs sm:max-w-sm">
                 <div className="text-[11px] font-semibold text-blue-700 dark:text-blue-400">
@@ -452,7 +807,6 @@ export const MetroMapView: React.FC = () => {
               </div>
             )}
 
-            {/* SVG Schematic Canvas */}
             <div
               data-testid="schematic-metro-map"
               className={`h-full w-full select-none ${
@@ -482,9 +836,7 @@ export const MetroMapView: React.FC = () => {
               onWheel={(e) => {
                 e.preventDefault();
                 const delta = e.deltaY < 0 ? 0.14 : -0.14;
-                setZoom((z) =>
-                  Math.min(3.2, Math.max(0.65, +(z + delta).toFixed(2)))
-                );
+                setZoom((z) => Math.min(3.2, Math.max(0.65, +(z + delta).toFixed(2))));
               }}
             >
               <svg
@@ -496,7 +848,6 @@ export const MetroMapView: React.FC = () => {
                 <g
                   transform={`translate(${pan.x}, ${pan.y}) translate(820, 560) scale(${zoom}) translate(-820, -560)`}
                 >
-                  {/* Subtle Yamuna River visual orientation guide */}
                   <path
                     d="M 880,40 Q 945,320 960,540 T 1050,1080"
                     fill="none"
@@ -506,11 +857,9 @@ export const MetroMapView: React.FC = () => {
                     opacity="0.55"
                   />
 
-                  {/* Base Metro Corridors + Branches / Ring Closures */}
                   {linePolylines.map(({ line, points, branchPolylines }) => {
                     const isFilteredOut =
-                      selectedLineFilter !== 'all' &&
-                      line.id !== selectedLineFilter;
+                      selectedLineFilter !== 'all' && line.id !== selectedLineFilter;
                     const dimmedForRoute = Boolean(activeRoute);
                     const strokeOpacity = isFilteredOut ? 0.12 : dimmedForRoute ? 0.25 : 0.92;
                     return (
@@ -540,7 +889,6 @@ export const MetroMapView: React.FC = () => {
                     );
                   })}
 
-                  {/* Dashed Unpaid Skywalk & Street Transfer Links */}
                   {pedestrianLinks.map((ped) => (
                     <line
                       key={`${ped.stationA}-${ped.stationB}`}
@@ -555,7 +903,6 @@ export const MetroMapView: React.FC = () => {
                     />
                   ))}
 
-                  {/* Active Route Highlighted Segments */}
                   {activeRoute &&
                     activeRoute.segments.map((seg, idx) => {
                       const pts = seg.stations
@@ -584,15 +931,13 @@ export const MetroMapView: React.FC = () => {
                       );
                     })}
 
-                  {/* Station Nodes */}
                   {stations.map((st) => {
                     const isSource = st.id === fromStationId;
                     const isDest = st.id === toStationId;
                     const isOnRoute = activeRouteStationSet.has(st.id);
                     const isInspected = st.id === inspectedStationId;
                     const isVisible =
-                      selectedLineFilter === 'all' ||
-                      st.lines.includes(selectedLineFilter);
+                      selectedLineFilter === 'all' || st.lines.includes(selectedLineFilter);
 
                     if (!isVisible) return null;
 
@@ -617,7 +962,6 @@ export const MetroMapView: React.FC = () => {
                           setInspectedStationId(st.id);
                         }}
                       >
-                        {/* Outer Source / Destination / Inspected ring */}
                         {(isSource || isDest || isInspected) && (
                           <circle
                             cx={st.schematicX}
@@ -625,11 +969,7 @@ export const MetroMapView: React.FC = () => {
                             r={isSource || isDest ? 12 : 10}
                             fill="none"
                             stroke={
-                              isSource
-                                ? '#16A34A'
-                                : isDest
-                                ? '#DC2626'
-                                : '#2563EB'
+                              isSource ? '#16A34A' : isDest ? '#DC2626' : '#2563EB'
                             }
                             strokeWidth="3"
                           />
@@ -674,12 +1014,8 @@ export const MetroMapView: React.FC = () => {
                             x={st.schematicX + (st.schematicY === 520 ? 0 : 9)}
                             y={st.schematicY + (st.schematicY === 520 ? -10 : 3.5)}
                             textAnchor={st.schematicY === 520 ? 'middle' : 'start'}
-                            fontSize={
-                              st.isInterchange || isSource || isDest ? 10.5 : 9
-                            }
-                            fontWeight={
-                              st.isInterchange || isSource || isDest ? 700 : 500
-                            }
+                            fontSize={st.isInterchange || isSource || isDest ? 10.5 : 9}
+                            fontWeight={st.isInterchange || isSource || isDest ? 700 : 500}
                             fill={theme === 'dark' ? '#E2E8F0' : '#0F172A'}
                             stroke={theme === 'dark' ? '#0B1222' : '#FFFFFF'}
                             strokeWidth="3"
@@ -704,7 +1040,7 @@ export const MetroMapView: React.FC = () => {
           />
         )}
 
-        {/* Selected Station Quick Drawer / Card */}
+        {/* Selected Station Quick Drawer */}
         {inspectedStation && (
           <div className="absolute bottom-4 left-4 right-4 sm:right-auto sm:w-96 z-20 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 p-4 shadow-xl backdrop-blur-md">
             <div className="flex items-start justify-between gap-2">

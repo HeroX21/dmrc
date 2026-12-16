@@ -1,47 +1,112 @@
 {
   "entities": {
-    "UserProfile": {
-      "title": "UserProfile",
-      "description": "Authenticated commuter profile and preferences.",
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Admin-configurable application branding, feature toggles, map defaults, announcements, and maintenance mode.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
-        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "preferredLanguage": { "type": "string", "enum": ["en", "hi"] },
-        "createdAt": { "type": "string", "format": "date-time" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "tagline": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "primaryColor": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "secondaryColor": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "fontFamily": { "type": "string", "enum": ["Plus Jakarta Sans", "DM Sans", "System UI"] },
+        "defaultTheme": { "type": "string", "enum": ["light", "dark"] },
+        "appVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "maintenanceEnabled": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["uid", "email", "displayName", "preferredLanguage", "createdAt", "updatedAt"]
+      "required": ["id", "appName", "tagline", "primaryColor", "secondaryColor", "appVersion", "updatedAt"]
     },
-    "FavouriteStation": {
-      "title": "FavouriteStation",
-      "description": "A commuter's saved favourite metro station.",
+    "StationClosureRecord": {
+      "title": "StationClosureRecord",
+      "description": "Temporary operational closure rule for a station or corridor managed by Admins.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "stationId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "stationName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "addedAt": { "type": "string", "format": "date-time" }
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["station", "line"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["userId", "stationId", "stationName", "addedAt"]
+      "required": ["id", "targetType", "targetId", "targetName", "reason", "active", "updatedAt"]
     },
-    "JourneyHistoryEntry": {
-      "title": "JourneyHistoryEntry",
-      "description": "Recorded route search or completed metro journey.",
+    "DataSourceRecord": {
+      "title": "DataSourceRecord",
+      "description": "Official transit data source adapter status monitored by Metro Auto-Sync Engine.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "fromStationId": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "fromStationName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "toStationId": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "toStationName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "durationMinutes": { "type": "number" },
-        "fareInr": { "type": "number" },
-        "interchanges": { "type": "number" },
-        "searchedAt": { "type": "string", "format": "date-time" }
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "operator": { "type": "string", "enum": ["DMRC", "RMGL", "NMRC", "PIB"] },
+        "url": { "type": "string", "minLength": 8, "maxLength": 250 },
+        "enabled": { "type": "boolean" },
+        "health": { "type": "string", "enum": ["reachable", "degraded", "unavailable", "idle"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["userId", "fromStationId", "fromStationName", "toStationId", "toStationName", "durationMinutes", "fareInr", "interchanges", "searchedAt"]
+      "required": ["id", "name", "operator", "url", "enabled", "health", "updatedAt"]
+    },
+    "SyncJobRecord": {
+      "title": "SyncJobRecord",
+      "description": "Audit log of an official Metro Auto-Sync check execution.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trigger": { "type": "string", "enum": ["manual", "scheduled"] },
+        "triggeredBy": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["success", "partial_failure", "failed"] },
+        "sourcesChecked": { "type": "number" },
+        "proposalsCreated": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "trigger", "triggeredBy", "status", "sourcesChecked", "proposalsCreated", "updatedAt"]
+    },
+    "SyncSettingsConfig": {
+      "title": "SyncSettingsConfig",
+      "description": "Admin-managed automatic network synchronization schedule and status persisted in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "syncIntervalMinutes": { "type": "number" },
+        "cronExpression": { "type": "string", "minLength": 5, "maxLength": 32 },
+        "syncStatus": { "type": "string", "enum": ["idle", "running", "success", "partial_failure", "failed"] },
+        "lastSuccessfulSyncAt": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "lastSyncError": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "updatedBy": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "syncIntervalMinutes", "cronExpression", "syncStatus", "updatedBy", "updatedAt"]
+    },
+    "NetworkVersionMeta": {
+      "title": "NetworkVersionMeta",
+      "description": "Versioned snapshot metadata for Metro Network rollback tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "versionNumber": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "createdBy": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "stationsCount": { "type": "number" },
+        "linesCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "versionNumber", "createdBy", "summary", "stationsCount", "linesCount", "updatedAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable administrative action log for security accountability.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "target": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "details": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorEmail", "action", "target", "details", "updatedAt"]
     },
     "MetroOperator": {
       "title": "MetroOperator",
@@ -177,7 +242,7 @@
     },
     "NetworkUpdate": {
       "title": "NetworkUpdate",
-      "description": "Operational provenance or Phase IV opening bulletin.",
+      "description": "Operational provenance, auto-sync proposal archive, or Phase IV extension bulletin.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 80 },
@@ -254,20 +319,127 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "lineId", "severity", "title", "message", "active", "createdAt", "updatedAt"]
+    },
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Authorized system administrator metadata (zero plaintext secrets).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "admin"] },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "name", "role", "isActive", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Canonical RBAC role definitions (Super Admin and Admin).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["super_admin", "admin"] },
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "description": { "type": "string", "minLength": 4, "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "description", "updatedAt"]
+    },
+    "AdminPermission": {
+      "title": "AdminPermission",
+      "description": "Granular capability assignment linking an administrator to a permission key.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "adminId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "permissionKey": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "adminId", "permissionKey", "updatedAt"]
+    },
+    "AdminSession": {
+      "title": "AdminSession",
+      "description": "Hashed administrator session tracking (strictly backend-only, denied to clients).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "adminId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "rememberMe": { "type": "boolean" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "adminId", "rememberMe", "expiresAt", "updatedAt"]
+    },
+    "PasswordResetToken": {
+      "title": "PasswordResetToken",
+      "description": "Hashed single-use admin password reset token (strictly backend-only, denied to clients).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "adminId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "adminId", "expiresAt", "updatedAt"]
     }
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private user profile keyed by Firebase Auth UID."
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Authorized administrator registry (PII-isolated to owner and Super Admin)."
     },
-    "/users/{userId}/favourites/{stationId}": {
-      "schema": { "$ref": "#/entities/FavouriteStation" },
-      "description": "User's bookmarked Delhi Metro stations."
+    "/admin_roles/{roleId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Admin-only RBAC role definitions."
     },
-    "/users/{userId}/journeys/{journeyId}": {
-      "schema": { "$ref": "#/entities/JourneyHistoryEntry" },
-      "description": "User's route search and journey history."
+    "/admin_permissions/{permissionId}": {
+      "schema": { "$ref": "#/entities/AdminPermission" },
+      "description": "Admin-only granular permission assignments."
+    },
+    "/admin_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AdminSession" },
+      "description": "Backend-only hashed admin sessions (zero client access)."
+    },
+    "/password_reset_tokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/PasswordResetToken" },
+      "description": "Backend-only single-use password reset tokens (zero client access)."
+    },
+    "/admin_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Admin-only immutable security and configuration audit trail."
+    },
+    "/app_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Publicly readable, Admin-managed branding, map, and feature settings."
+    },
+    "/appSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Publicly readable, Admin-managed branding and configuration settings."
+    },
+    "/stationClosures/{closureId}": {
+      "schema": { "$ref": "#/entities/StationClosureRecord" },
+      "description": "Publicly readable, Admin-managed temporary closures."
+    },
+    "/dataSources/{sourceId}": {
+      "schema": { "$ref": "#/entities/DataSourceRecord" },
+      "description": "Admin-only official Auto-Sync data source adapters."
+    },
+    "/syncJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/SyncJobRecord" },
+      "description": "Admin-only Auto-Sync job execution logs."
+    },
+    "/syncSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SyncSettingsConfig" },
+      "description": "Admin-only persisted node-cron synchronization schedule and latest sync telemetry."
+    },
+    "/networkVersions/{versionId}": {
+      "schema": { "$ref": "#/entities/NetworkVersionMeta" },
+      "description": "Admin-only network dataset version snapshots metadata."
+    },
+    "/adminAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Admin-only immutable administrative audit trail."
     },
     "/metroOperators/{operatorId}": {
       "schema": { "$ref": "#/entities/MetroOperator" },

@@ -34,38 +34,91 @@ service cloud.firestore {
       );
     }
 
-    function isValidUserProfile(data, userId) {
-      return data.keys().hasAll(['uid', 'email', 'displayName', 'preferredLanguage', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'preferredLanguage', 'createdAt', 'updatedAt'])
-        && data.uid is string && data.uid == userId && data.uid.size() >= 1 && data.uid.size() <= 128
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
-        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
-        && data.preferredLanguage in ['en', 'hi']
-        && data.createdAt is timestamp
+    function isValidAppSettings(data, docId) {
+      return data.keys().hasAll(['id', 'appName', 'tagline', 'primaryColor', 'secondaryColor', 'appVersion', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'appName', 'tagline', 'primaryColor', 'secondaryColor', 'fontFamily', 'defaultTheme', 'appVersion', 'maintenanceEnabled', 'updatedAt'])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.appName is string && data.appName.size() >= 2 && data.appName.size() <= 80
+        && data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 140
+        && data.primaryColor is string && data.primaryColor.size() >= 4 && data.primaryColor.size() <= 20
+        && data.secondaryColor is string && data.secondaryColor.size() >= 4 && data.secondaryColor.size() <= 20
+        && (!('fontFamily' in data) || data.fontFamily in ['Plus Jakarta Sans', 'DM Sans', 'System UI'])
+        && (!('defaultTheme' in data) || data.defaultTheme in ['light', 'dark'])
+        && data.appVersion is string && data.appVersion.size() >= 1 && data.appVersion.size() <= 32
+        && (!('maintenanceEnabled' in data) || data.maintenanceEnabled is bool)
         && data.updatedAt is timestamp;
     }
 
-    function isValidFavourite(data, userId) {
-      return data.keys().hasAll(['userId', 'stationId', 'stationName', 'addedAt'])
-        && data.keys().hasOnly(['userId', 'stationId', 'stationName', 'addedAt'])
-        && data.userId is string && data.userId == userId && data.userId.size() >= 1 && data.userId.size() <= 128
-        && data.stationId is string && isValidId(data.stationId)
-        && data.stationName is string && data.stationName.size() >= 1 && data.stationName.size() <= 120
-        && data.addedAt is timestamp;
+    function isValidStationClosure(data, docId) {
+      return data.keys().hasAll(['id', 'targetType', 'targetId', 'targetName', 'reason', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'targetType', 'targetId', 'targetName', 'reason', 'active', 'updatedAt'])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.targetType in ['station', 'line']
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 80
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 120
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 300
+        && data.active is bool
+        && data.updatedAt is timestamp;
     }
 
-    function isValidJourney(data, userId) {
-      return data.keys().hasAll(['userId', 'fromStationId', 'fromStationName', 'toStationId', 'toStationName', 'durationMinutes', 'fareInr', 'interchanges', 'searchedAt'])
-        && data.keys().hasOnly(['userId', 'fromStationId', 'fromStationName', 'toStationId', 'toStationName', 'durationMinutes', 'fareInr', 'interchanges', 'searchedAt'])
-        && data.userId is string && data.userId == userId && data.userId.size() >= 1 && data.userId.size() <= 128
-        && data.fromStationId is string && data.fromStationId.size() >= 1 && data.fromStationId.size() <= 80
-        && data.fromStationName is string && data.fromStationName.size() >= 1 && data.fromStationName.size() <= 120
-        && data.toStationId is string && data.toStationId.size() >= 1 && data.toStationId.size() <= 80
-        && data.toStationName is string && data.toStationName.size() >= 1 && data.toStationName.size() <= 120
-        && data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 600
-        && data.fareInr is number && data.fareInr >= 0 && data.fareInr <= 500
-        && data.interchanges is number && data.interchanges >= 0 && data.interchanges <= 20
-        && data.searchedAt is timestamp;
+    function isValidDataSource(data, docId) {
+      return data.keys().hasAll(['id', 'name', 'operator', 'url', 'enabled', 'health', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'operator', 'url', 'enabled', 'health', 'updatedAt'])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.operator in ['DMRC', 'RMGL', 'NMRC', 'PIB']
+        && data.url is string && data.url.size() >= 8 && data.url.size() <= 250
+        && data.enabled is bool
+        && data.health in ['reachable', 'degraded', 'unavailable', 'idle']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncJob(data, docId) {
+      return data.keys().hasAll(['id', 'trigger', 'triggeredBy', 'status', 'sourcesChecked', 'proposalsCreated', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'trigger', 'triggeredBy', 'status', 'sourcesChecked', 'proposalsCreated', 'updatedAt'])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.trigger in ['manual', 'scheduled']
+        && data.triggeredBy is string && data.triggeredBy.size() >= 2 && data.triggeredBy.size() <= 120
+        && data.status in ['success', 'partial_failure', 'failed']
+        && data.sourcesChecked is number && data.sourcesChecked >= 0 && data.sourcesChecked <= 100
+        && data.proposalsCreated is number && data.proposalsCreated >= 0 && data.proposalsCreated <= 500
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncSettings(data, docId) {
+      return data.keys().hasAll(['id', 'syncIntervalMinutes', 'cronExpression', 'syncStatus', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'syncIntervalMinutes', 'cronExpression', 'syncStatus', 'lastSuccessfulSyncAt', 'lastSyncError', 'updatedBy', 'updatedAt'])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.syncIntervalMinutes in [15, 30, 60, 360, 1440]
+        && data.cronExpression is string && data.cronExpression.size() >= 5 && data.cronExpression.size() <= 32
+        && data.syncStatus in ['idle', 'running', 'success', 'partial_failure', 'failed']
+        && (!('lastSuccessfulSyncAt' in data) || (data.lastSuccessfulSyncAt is string && data.lastSuccessfulSyncAt.size() <= 64))
+        && (!('lastSyncError' in data) || (data.lastSyncError is string && data.lastSyncError.size() <= 400))
+        && data.updatedBy is string && data.updatedBy.size() >= 2 && data.updatedBy.size() <= 160
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNetworkVersionMeta(data, docId) {
+      return data.keys().hasAll(['id', 'versionNumber', 'createdBy', 'summary', 'stationsCount', 'linesCount', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'versionNumber', 'createdBy', 'summary', 'stationsCount', 'linesCount', 'updatedAt'])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.versionNumber is string && data.versionNumber.size() >= 3 && data.versionNumber.size() <= 40
+        && data.createdBy is string && data.createdBy.size() >= 2 && data.createdBy.size() <= 120
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 240
+        && data.stationsCount is number && data.stationsCount >= 1 && data.stationsCount <= 2000
+        && data.linesCount is number && data.linesCount >= 1 && data.linesCount <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminAuditLog(data, docId) {
+      return data.keys().hasAll(['id', 'actorEmail', 'action', 'target', 'details', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'actorEmail', 'action', 'target', 'details', 'updatedAt'])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+        && data.target is string && data.target.size() >= 1 && data.target.size() <= 120
+        && data.details is string && data.details.size() >= 1 && data.details.size() <= 400
+        && data.updatedAt is timestamp;
     }
 
     function isValidManagedStation(data) {
@@ -127,51 +180,137 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // Admin registry locked to own verification check
     match /admins/{adminUid} {
       allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
       allow list, create, update, delete: if false;
     }
 
+    // RBAC roles & permissions (Admin read-only metadata)
+    match /admin_roles/{roleId} {
+      allow get: if isValidId(roleId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /admin_permissions/{permissionId} {
+      allow get: if isValidId(permissionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Sensitive credentials/session/reset tokens strictly isolated on Express backend
+    match /admin_sessions/{sessionId} {
+      allow read, write: if false;
+    }
+
+    match /password_reset_tokens/{tokenId} {
+      allow read, write: if false;
+    }
+
+    // Public user authentication completely removed; legacy user paths strictly closed
     match /users/{userId} {
-      allow get: if isValidId(userId) && isOwner(userId);
-      allow list: if false;
-      allow create: if isValidId(userId)
-        && isOwner(userId)
-        && isValidUserProfile(incoming(), userId)
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isValidId(userId)
-        && isOwner(userId)
-        && isValidUserProfile(incoming(), userId)
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'updatedAt']);
-      allow delete: if false;
+      allow read, write: if false;
 
-      match /favourites/{stationId} {
-        allow get: if isValidId(userId) && isValidId(stationId) && isOwner(userId);
-        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
-        allow create: if isValidId(userId) && isValidId(stationId)
-          && isOwner(userId)
-          && isValidFavourite(incoming(), userId)
-          && incoming().addedAt == request.time;
-        allow update: if false;
-        allow delete: if isValidId(userId) && isValidId(stationId) && isOwner(userId);
-      }
-
-      match /journeys/{journeyId} {
-        allow get: if isValidId(userId) && isValidId(journeyId) && isOwner(userId);
-        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
-        allow create: if isValidId(userId) && isValidId(journeyId)
-          && isOwner(userId)
-          && isValidJourney(incoming(), userId)
-          && incoming().searchedAt == request.time;
-        allow update: if false;
-        allow delete: if isValidId(userId) && isValidId(journeyId) && isOwner(userId);
+      match /{subcollection=**} {
+        allow read, write: if false;
       }
     }
 
+    // Publicly readable, Admin-managed branding & platform settings
+    match /app_settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create, update: if isValidId(settingId)
+        && isAdmin()
+        && isValidAppSettings(incoming(), settingId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /appSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create, update: if isValidId(settingId)
+        && isAdmin()
+        && isValidAppSettings(incoming(), settingId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // Publicly readable, Admin-managed temporary closures
+    match /stationClosures/{closureId} {
+      allow get: if isValidId(closureId);
+      allow list: if true;
+      allow create, update: if isValidId(closureId)
+        && isAdmin()
+        && isValidStationClosure(incoming(), closureId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(closureId) && isAdmin();
+    }
+
+    // Admin-only Auto-Sync operational telemetry & immutable audit records
+    match /dataSources/{sourceId} {
+      allow get: if isValidId(sourceId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(sourceId)
+        && isAdmin()
+        && isValidDataSource(incoming(), sourceId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(sourceId) && isAdmin();
+    }
+
+    match /syncJobs/{jobId} {
+      allow get: if isValidId(jobId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(jobId)
+        && isAdmin()
+        && isValidSyncJob(incoming(), jobId)
+        && incoming().updatedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /syncSettings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId)
+        && isAdmin()
+        && isValidSyncSettings(incoming(), settingId)
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /networkVersions/{versionId} {
+      allow get: if isValidId(versionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(versionId)
+        && isAdmin()
+        && isValidNetworkVersionMeta(incoming(), versionId)
+        && incoming().updatedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /admin_audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isAdmin()
+        && isValidAdminAuditLog(incoming(), logId)
+        && incoming().updatedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /adminAuditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isAdmin()
+        && isValidAdminAuditLog(incoming(), logId)
+        && incoming().updatedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Normalized read-only public metro entities managed strictly by Admin
     match /metroOperators/{operatorId} {
       allow get: if isValidId(operatorId);
       allow list: if true;

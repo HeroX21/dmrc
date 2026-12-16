@@ -10,13 +10,17 @@ export const TRANSLATIONS: Record<
     navMap: string;
     navFares: string;
     navStations: string;
-    navAdmin: string;
     fromLabel: string;
     toLabel: string;
     fromPlaceholder: string;
     toPlaceholder: string;
+    originPlaceLabel: string;
+    destinationPlaceLabel: string;
+    originPlacePlaceholder: string;
+    destinationPlacePlaceholder: string;
     swapStations: string;
     findRoute: string;
+    findSmartJourney: string;
     quickAccess: string;
     recentSearches: string;
     favouriteStations: string;
@@ -65,10 +69,7 @@ export const TRANSLATIONS: Record<
     findRoutesFromHere: string;
     addToFavourites: string;
     removeFromFavourites: string;
-    signInGoogle: string;
-    signOut: string;
-    guestMode: string;
-    adminTitle: string;
+    savedLocally: string;
     staticDataNotice: string;
   }
 > = {
@@ -76,17 +77,21 @@ export const TRANSLATIONS: Record<
     appName: 'Delhi Metro Navigator',
     tagline: 'Your City. Your Metro. Your Journey.',
     navHome: 'Home',
-    navPlanner: 'Planner',
+    navPlanner: 'Journey Planner',
     navMap: 'Metro Map',
     navFares: 'Fares',
     navStations: 'Stations',
-    navAdmin: 'Manage',
     fromLabel: 'From Station',
     toLabel: 'To Station',
-    fromPlaceholder: 'Search origin (e.g. Kashmere Gate, CP, राजीव चौक)',
-    toPlaceholder: 'Search destination (e.g. Rajiv Chowk, IGI T3, हौज खास)',
-    swapStations: 'Swap source and destination',
-    findRoute: 'Find Route',
+    fromPlaceholder: 'Search origin station (e.g. Kashmere Gate, CP, राजीव चौक)',
+    toPlaceholder: 'Search destination station (e.g. Rajiv Chowk, IGI T3, हौज खास)',
+    originPlaceLabel: 'Origin (Home, GPS, Address, or Station)',
+    destinationPlaceLabel: 'Destination (Theatre, Mall, Place, or Station)',
+    originPlacePlaceholder: 'Enter home, address, landmark, or metro station...',
+    destinationPlacePlaceholder: 'Where to? e.g. PVR Select Citywalk, AIIMS, IGI T3...',
+    swapStations: 'Swap origin and destination',
+    findRoute: 'Find Metro Route',
+    findSmartJourney: 'Plan Door-to-Door Journey',
     quickAccess: 'Quick Access',
     recentSearches: 'Recent Journeys',
     favouriteStations: 'Favourite Stations',
@@ -113,7 +118,7 @@ export const TRANSLATIONS: Record<
     copyRoute: 'Copy Instructions',
     copied: 'Copied',
     shareRoute: 'Share Route',
-    viewOnMap: 'Highlight on Map',
+    viewOnMap: 'View Route on Map',
     schematicMap: 'Schematic Map',
     geographicMap: 'Geographic Map (OSM)',
     zoomIn: 'Zoom in',
@@ -135,28 +140,29 @@ export const TRANSLATIONS: Record<
     findRoutesFromHere: 'Find Routes From Here',
     addToFavourites: 'Add to Favourites',
     removeFromFavourites: 'Saved in Favourites',
-    signInGoogle: 'Sign in with Google',
-    signOut: 'Sign Out',
-    guestMode: 'Guest Mode',
-    adminTitle: 'Network & Fare Data Manager',
+    savedLocally: 'Saved on device',
     staticDataNotice:
-      'Timings, fares, and interchanges use verified static DMRC data and admin bulletins (no simulated live train tracking).',
+      'Metro timings, fares, and interchanges use verified DMRC/NCR data. First/last-mile walk, auto, and cab costs are clearly labelled estimates.',
   },
   hi: {
     appName: 'दिल्ली मेट्रो नेविगेटर',
     tagline: 'आपका शहर. आपकी मेट्रो. आपकी यात्रा.',
     navHome: 'होम',
-    navPlanner: 'रूट प्लानर',
+    navPlanner: 'यात्रा प्लानर',
     navMap: 'मेट्रो मैप',
     navFares: 'किराया',
     navStations: 'स्टेशन',
-    navAdmin: 'प्रबंधन',
     fromLabel: 'प्रारंभिक स्टेशन',
     toLabel: 'गंतव्य स्टेशन',
     fromPlaceholder: 'शुरुआती स्टेशन खोजें (जैसे Kashmere Gate, कश्मीरी गेट)',
     toPlaceholder: 'गंतव्य स्टेशन खोजें (जैसे Rajiv Chowk, राजीव चौक)',
-    swapStations: 'स्टेशन बदलें',
-    findRoute: 'रूट खोजें',
+    originPlaceLabel: 'प्रारंभिक स्थान (घर, लोकेशन या स्टेशन)',
+    destinationPlaceLabel: 'गंतव्य स्थान (सिनेमा, मॉल, पता या स्टेशन)',
+    originPlacePlaceholder: 'घर, पता, लैंडमार्क या मेट्रो स्टेशन लिखें...',
+    destinationPlacePlaceholder: 'कहाँ जाना है? जैसे PVR Select Citywalk, AIIMS...',
+    swapStations: 'स्थान बदलें',
+    findRoute: 'मेट्रो रूट खोजें',
+    findSmartJourney: 'डोर-टू-डोर यात्रा खोजें',
     quickAccess: 'त्वरित सेवाएं',
     recentSearches: 'हाल की यात्राएं',
     favouriteStations: 'पसंदीदा स्टेशन',
@@ -205,11 +211,8 @@ export const TRANSLATIONS: Record<
     findRoutesFromHere: 'यहाँ से रूट खोजें',
     addToFavourites: 'पसंदीदा में जोड़ें',
     removeFromFavourites: 'पसंदीदा में सहेजा गया',
-    signInGoogle: 'Google से साइन इन करें',
-    signOut: 'साइन आउट',
-    guestMode: 'गेस्ट मोड',
-    adminTitle: 'नेटवर्क और किराया प्रबंधन',
+    savedLocally: 'डिवाइस पर सहेजा गया',
     staticDataNotice:
-      'समय, किराया और इंटरचेंज सत्यापित DMRC डेटा पर आधारित हैं (सिम्युलेटेड लाइव ट्रैकिंग नहीं)।',
+      'मेट्रो समय, किराया और इंटरचेंज सत्यापित DMRC डेटा पर आधारित हैं। ऑटो/कैब किराया स्पष्ट रूप से अनुमानित दर्शाया गया है।',
   },
 };

@@ -59,8 +59,10 @@ export const StationDetailsView: React.FC = () => {
     mapInstanceRef.current = map;
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors',
+      minZoom: 10,
+      maxZoom: 19,
+      crossOrigin: true,
     }).addTo(map);
 
     const primaryColor =
