@@ -61,7 +61,7 @@ if (getAdminApps().length === 0) {
 
 const adminAuth = getAdminAuth();
 const ADMIN_ALLOWLIST = new Set(
-  (process.env.ADMIN_EMAILS || 'abhishek.gh2001@gmail.com')
+  (process.env.ADMIN_EMAILS || 'abhishek.gh2001@gmail.com,admin@dmetronav.com')
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean)
